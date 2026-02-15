@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3-Person Conference with Mute</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #eceff1; }
+        #video-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; padding: 20px; }
+        video { width: 100%; border-radius: 10px; background: #222; }
+        .controls { background: white; padding: 15px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; border: none; border-radius: 5px; }
+        .btn-mute { background: #ff5252; color: white; }
+        .btn-call { background: #4caf50; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h3>Conference Room 🏢</h3>
+        <p id="my-id-display">Initializing...</p>
+        <input type="text" id="join-id" placeholder="Enter Friend's ID">
+        <button class="btn-call" onclick="connectToPeer()">Connect to Person</button>
+        <button id="muteBtn" class="btn-mute" onclick="toggleMute()">Mute Mic 🎤</button>
+    </div>
+
+    <div id="video-container">
+        <div>
+            <p>You</p>
+            <video id="local-video" autoplay muted playsinline></video>
+        </div>
+        </div>
+
+    <script>
+        const peer = new Peer();
+        let localStream;
+        let isMuted = false;
+
+        // Initialize local camera
+        navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+            .then(stream => {
+                localStream = stream;
+                document.getElementById('local-video').srcObject = stream;
+            });
+
+        peer.on('open', id => {
+            document.getElementById('my-id-display').innerText = "Your ID: " + id;
+        });
+
+        // Listen for incoming calls (from Person 2 or Person 3)
+        peer.on('call', call => {
+            call.answer(localStream);
+            handleCall(call);
+        });
+
+        function connectToPeer() {
+            const remoteId = document.getElementById('join-id').value;
+            const call = peer.call(remoteId, localStream);
+            handleCall(call);
+        }
+
+        function handleCall(call) {
+            call.on('stream', remoteStream => {
+                // Check if we already have a video element for this stream
+                if (!document.getElementById(remoteStream.id)) {
+                    const video = document.createElement('video');
+                    video.id = remoteStream.id;
+                    video.srcObject = remoteStream;
+                    video.autoplay = true;
+                    video.playsinline = true;
+                    document.getElementById('video-container').append(video);
+                }
+            });
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            // Get all audio tracks and flip their 'enabled' status
+            localStream.getAudioTracks().forEach(track => {
+                track.enabled = !isMuted;
+            });
+            
+            document.getElementById('muteBtn').innerText = isMuted ? "Unmute Mic 🎙️" : "Mute Mic 🎤";
+            document.getElementById('muteBtn').style.background = isMuted ? "#4caf50" : "#ff5252";
+        }
+    </script>
+</body>
+</html>
